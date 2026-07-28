@@ -4,431 +4,273 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ASTRO — Creative Experience Studio</title>
-<meta name="description" content="ASTRO. Estudio de experiencias creativas en Rancagua, Chile. No hacemos páginas web. Diseñamos experiencias.">
+<meta name="description" content="ASTRO. Exploramos ideas. Diseñamos marcas. Creamos experiencias.">
 
 <!-- ============================================================
-     ASTRO — Teaser Site
-     Estructura: 1) Fuentes  2) Estilos  3) Markup  4) Librerías
-     5) Motor de sonido (Web Audio API)  6) Sistema de partículas
-     7) Secuencia de ensamblaje  8) Interacciones / scroll
+     ASTRO — Teaser Experience V2
+     1) Fuentes  2) Estilos  3) Markup  4) Librerías (CDN)
+     5) Cursor personalizado  6) Motor de sonido (Web Audio API)
+     7) Atmósfera de fondo (canvas — ver nota "VIDEO" abajo)
+     8) Ensamblaje del logo SVG  9) Tipografía en movimiento
+     10) Scroll / secciones
      ============================================================ -->
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Sora:wght@300;400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Sora:wght@200;300;400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 
 <style>
-  /* ============================================================
-     1. TOKENS — paleta, tipografía, ritmo
-     ============================================================ */
   :root{
-    --void:      #050506;   /* fondo base */
-    --void-2:    #0a0b0d;   /* paneles secundarios */
-    --bone:      #edede8;   /* texto primario */
-    --ash:       #7a7d84;   /* texto secundario */
-    --ash-dim:   #46484d;   /* texto terciario / labels */
-    --brass:     #c9a876;   /* acento — señal, calibración */
-    --brass-dim: #6b5c42;   /* acento atenuado */
-    --line:      rgba(237,237,232,0.08);
-    --line-strong: rgba(237,237,232,0.16);
-
+    --void:      #030303;
+    --void-2:    #0a0a0b;
+    --bone:      #ededea;
+    --ash:       #85878d;
+    --ash-dim:   #46484d;
+    --brass:     #c9a876;
+    --line:      rgba(237,237,234,0.08);
+    --line-strong: rgba(237,237,234,0.18);
     --display: 'Space Grotesk', sans-serif;
     --body:    'Sora', sans-serif;
     --mono:    'IBM Plex Mono', monospace;
-
     --ease-out: cubic-bezier(.16,1,.3,1);
   }
 
   *{ margin:0; padding:0; box-sizing:border-box; }
-  html{ background:var(--void); }
-  html, body{ height:100%; }
-
+  html,body{ height:100%; background:var(--void); }
   body{
     background:var(--void);
     color:var(--bone);
     font-family:var(--body);
     font-weight:300;
     overflow-x:hidden;
-    cursor:default;
     -webkit-font-smoothing:antialiased;
   }
-
-  @media (prefers-reduced-motion: reduce){
-    *{ animation-duration:0.001ms !important; transition-duration:0.001ms !important; }
+  @media (prefers-reduced-motion:reduce){
+    *{ animation-duration:.001ms !important; transition-duration:.001ms !important; }
   }
-
   a{ color:inherit; text-decoration:none; }
-  button{ font-family:inherit; background:none; border:none; color:inherit; cursor:pointer; }
-
+  button{ font-family:inherit; background:none; border:none; color:inherit; cursor:inherit; }
   ::selection{ background:var(--brass); color:var(--void); }
+  a:focus-visible, button:focus-visible{ outline:1px solid var(--brass); outline-offset:4px; }
 
-  /* focus visibility */
-  a:focus-visible, button:focus-visible{
-    outline:1px solid var(--brass);
-    outline-offset:4px;
+  /* cursor nativo oculto solo en dispositivos con puntero fino */
+  @media (pointer:fine){
+    body.has-cursor, body.has-cursor a, body.has-cursor button{ cursor:none; }
   }
 
   /* ============================================================
-     2. CANVAS DE PARTÍCULAS — capa de fondo
+     CURSOR PERSONALIZADO
      ============================================================ */
-  #field{
-    position:fixed;
-    inset:0;
-    width:100%;
-    height:100%;
-    z-index:1;
-    display:block;
+  #cursor{
+    position:fixed; top:0; left:0;
+    width:10px; height:10px;
+    margin:-5px 0 0 -5px;
+    border-radius:50%;
+    background:var(--bone);
+    mix-blend-mode:difference;
+    pointer-events:none;
+    z-index:9999;
+    transform:translate(-100px,-100px);
+  }
+  #cursorRing{
+    position:fixed; top:0; left:0;
+    width:36px; height:36px;
+    margin:-18px 0 0 -18px;
+    border-radius:50%;
+    border:1px solid var(--bone);
+    mix-blend-mode:difference;
+    pointer-events:none;
+    z-index:9998;
+    transform:translate(-100px,-100px);
   }
 
+  /* ============================================================
+     ATMÓSFERA DE FONDO
+     NOTA VIDEO: no se proporcionó un archivo de video, así que
+     esta capa es una atmósfera generativa (canvas: haces de luz
+     volumétrica + niebla + partículas suspendidas) que emula el
+     mood pedido (arquitectura oscura, humo, luz). Es 1:1
+     reemplazable por metraje real — ver la sección "SWAP VIDEO"
+     en el JS al final del archivo.
+     ============================================================ */
+  #atmosphere{
+    position:fixed; inset:0; z-index:1;
+    width:100%; height:100%;
+    transform:scale(1.08);
+    transition:transform 40s linear;
+  }
+  .atmosphere-overlay{
+    position:fixed; inset:0; z-index:2; pointer-events:none;
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 0%, rgba(0,0,0,.55) 75%, rgba(0,0,0,.88) 100%),
+      linear-gradient(180deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,.15) 30%, rgba(0,0,0,.15) 70%, rgba(0,0,0,.65) 100%);
+  }
   .grain{
-    position:fixed;
-    inset:0;
-    z-index:2;
-    pointer-events:none;
-    opacity:0.035;
-    mix-blend-mode:overlay;
+    position:fixed; inset:0; z-index:3; pointer-events:none;
+    opacity:.045; mix-blend-mode:overlay;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
-  .vignette{
-    position:fixed;
-    inset:0;
-    z-index:2;
-    pointer-events:none;
-    background:radial-gradient(ellipse at center, rgba(0,0,0,0) 40%, rgba(0,0,0,0.65) 100%);
+  /* ============================================================
+     GATE DE SONIDO
+     ============================================================ */
+  #soundGate{
+    position:fixed; inset:0; z-index:200;
+    background:var(--void);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:40px;
+    text-align:center;
+    padding:24px;
   }
+  #soundGate .gate-mark{
+    font-family:var(--display);
+    font-weight:600;
+    font-size:clamp(2rem,7vw,3.4rem);
+    letter-spacing:.08em;
+    opacity:0;
+  }
+  #soundGate .gate-q{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.2em;
+    text-transform:uppercase;
+    color:var(--ash);
+    opacity:0;
+  }
+  #soundGate .gate-opts{
+    display:flex; gap:28px;
+    opacity:0;
+  }
+  #soundGate .gate-opts button{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.2em;
+    text-transform:uppercase;
+    color:var(--bone);
+    padding:14px 30px;
+    border:1px solid var(--line-strong);
+    transition:border-color .4s var(--ease-out), color .4s var(--ease-out), background .4s var(--ease-out);
+  }
+  #soundGate .gate-opts button:hover{ border-color:var(--brass); color:var(--brass); background:rgba(201,168,118,0.05); }
+  #soundGate.hidden{ pointer-events:none; }
 
   /* ============================================================
-     3. VIEWFINDER — marco de instrumento, esquinas + lecturas
+     VIEWFINDER — marco de instrumento
      ============================================================ */
-  .viewfinder{
-    position:fixed;
-    inset:clamp(14px,2.5vw,32px);
-    z-index:20;
-    pointer-events:none;
-  }
-  .vf-corner{
-    position:absolute;
-    width:18px; height:18px;
-    border:1px solid var(--line-strong);
-  }
+  .viewfinder{ position:fixed; inset:clamp(14px,2.5vw,32px); z-index:20; pointer-events:none; }
+  .vf-corner{ position:absolute; width:16px; height:16px; border:1px solid var(--line-strong); opacity:0; }
   .vf-corner.tl{ top:0; left:0; border-right:none; border-bottom:none; }
   .vf-corner.tr{ top:0; right:0; border-left:none; border-bottom:none; }
   .vf-corner.bl{ bottom:0; left:0; border-right:none; border-top:none; }
   .vf-corner.br{ bottom:0; right:0; border-left:none; border-top:none; }
-
-  .vf-readout{
-    position:absolute;
-    font-family:var(--mono);
-    font-size:10.5px;
-    letter-spacing:0.06em;
-    color:var(--ash-dim);
-    white-space:nowrap;
-    pointer-events:auto;
-  }
-  .vf-readout.coords{ top:0; left:26px; }
-  .vf-readout.rec{ top:0; right:26px; color:var(--ash); display:flex; align-items:center; gap:6px; }
-  .vf-readout.log{ bottom:0; left:26px; }
-  .vf-readout.sound{ bottom:0; right:26px; }
-
-  .rec-dot{
-    width:5px; height:5px; border-radius:50%;
-    background:var(--brass);
-    animation:pulseDot 1.8s ease-in-out infinite;
-  }
-  @keyframes pulseDot{
-    0%,100%{ opacity:0.35; transform:scale(0.85); }
-    50%{ opacity:1; transform:scale(1); }
-  }
-
-  #soundToggle{
-    font-family:var(--mono);
-    font-size:10.5px;
-    letter-spacing:0.06em;
-    color:var(--ash);
-    transition:color .3s var(--ease-out);
-  }
-  #soundToggle:hover{ color:var(--brass); }
-  #soundToggle .state{ color:var(--brass); }
+  .vf-readout{ position:absolute; font-family:var(--mono); font-size:10px; letter-spacing:.08em; color:var(--ash-dim); white-space:nowrap; opacity:0; }
+  .vf-readout.coords{ top:0; left:24px; }
+  .vf-readout.rec{ top:0; right:24px; color:var(--ash); display:flex; align-items:center; gap:6px; }
+  .vf-readout.log{ bottom:0; left:24px; }
+  .rec-dot{ width:5px; height:5px; border-radius:50%; background:var(--brass); animation:pulseDot 1.8s ease-in-out infinite; }
+  @keyframes pulseDot{ 0%,100%{opacity:.35; transform:scale(.85);} 50%{opacity:1; transform:scale(1);} }
 
   /* ============================================================
-     4. HERO
+     HERO
      ============================================================ */
-  .hero{
-    position:relative;
-    z-index:10;
-    min-height:100svh;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    justify-content:center;
-    text-align:center;
-    padding:0 24px;
+  .hero{ position:relative; z-index:10; min-height:100svh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 24px; text-align:center; }
+
+  #logoStage{ width:min(78vw,420px); opacity:0; }
+  #logoStage svg{ width:100%; height:auto; display:block; }
+  #logoStage path{
+    fill:var(--bone);
+    stroke:var(--bone);
+    stroke-width:1.4;
   }
 
-  #assembly{
-    position:absolute;
-    inset:0;
-    z-index:11;
-    pointer-events:none;
-    opacity:1;
-  }
-
-  .wordmark-wrap{
+  .type-stage{
+    margin-top:34px;
+    height:64px;
+    display:flex; align-items:center; justify-content:center;
+    perspective:800px;
     opacity:0;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    gap:18px;
   }
-
-  .wordmark{
-    font-family:var(--display);
-    font-weight:600;
-    font-size:clamp(3.2rem, 12vw, 8.5rem);
-    letter-spacing:0.06em;
-    line-height:1;
-    color:var(--bone);
-  }
-
-  .descriptor{
-    font-family:var(--mono);
-    font-size:clamp(11px,1.4vw,13px);
-    letter-spacing:0.3em;
-    text-transform:uppercase;
-    color:var(--brass);
-  }
-
-  .tagline-stage{
-    margin-top:38px;
-    height:34px;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    perspective:600px;
-  }
-
-  .tagline{
+  .type-line{
     position:absolute;
     font-family:var(--body);
-    font-weight:300;
-    font-size:clamp(14px, 2vw, 18px);
+    font-weight:200;
+    font-size:clamp(15px,2.1vw,20px);
+    letter-spacing:.02em;
     color:var(--ash);
-    letter-spacing:0.01em;
+    filter:blur(0px);
+  }
+  .type-line.is-mark{
+    font-family:var(--display);
+    font-weight:600;
+    letter-spacing:.1em;
+    color:var(--bone);
+    font-size:clamp(14px,2vw,16px);
   }
 
-  .scroll-cue{
-    position:absolute;
-    bottom:44px;
-    left:50%;
-    transform:translateX(-50%);
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    gap:10px;
+  nav.links{
+    position:fixed; top:clamp(20px,3vw,36px); left:0; right:0; z-index:20;
+    display:flex; justify-content:center; gap:clamp(20px,3.6vw,40px);
     opacity:0;
   }
-  .scroll-cue .line{
-    width:1px; height:36px;
-    background:linear-gradient(var(--line-strong), transparent);
-    position:relative;
-    overflow:hidden;
-  }
-  .scroll-cue .line::after{
-    content:'';
-    position:absolute;
-    top:-100%; left:0;
-    width:100%; height:100%;
-    background:linear-gradient(var(--brass), transparent);
-    animation:scrollDrip 2.4s ease-in-out infinite;
-  }
-  @keyframes scrollDrip{
-    0%{ top:-100%; }
-    60%{ top:100%; }
-    100%{ top:100%; }
-  }
-  .scroll-cue span{
-    font-family:var(--mono);
-    font-size:9.5px;
-    letter-spacing:0.25em;
-    color:var(--ash-dim);
-    text-transform:uppercase;
-  }
-
-  /* ============================================================
-     5. NAV — cuatro enlaces de texto, sin cajas
-     ============================================================ */
-  .links{
-    position:fixed;
-    bottom:clamp(28px,4vw,48px);
-    left:0; right:0;
-    z-index:20;
-    display:flex;
-    justify-content:center;
-    gap:clamp(22px,4vw,44px);
-    opacity:0;
-  }
-  .links a{
-    position:relative;
-    font-family:var(--mono);
-    font-size:11px;
-    letter-spacing:0.14em;
-    text-transform:uppercase;
-    color:var(--ash);
-    padding-bottom:6px;
+  nav.links a{
+    font-family:var(--mono); font-size:10.5px; letter-spacing:.16em; text-transform:uppercase;
+    color:var(--ash); position:relative; padding-bottom:5px;
     transition:color .4s var(--ease-out);
   }
-  .links a::after{
-    content:'';
-    position:absolute;
-    left:0; bottom:0;
-    width:100%; height:1px;
-    background:var(--brass);
-    transform:scaleX(0);
-    transform-origin:right;
-    transition:transform .5s var(--ease-out);
+  nav.links a::after{
+    content:''; position:absolute; left:0; bottom:0; width:100%; height:1px; background:var(--brass);
+    transform:scaleX(0); transform-origin:right; transition:transform .5s var(--ease-out);
   }
-  .links a:hover{ color:var(--bone); }
-  .links a:hover::after{ transform:scaleX(1); transform-origin:left; }
+  nav.links a:hover{ color:var(--bone); }
+  nav.links a:hover::after{ transform:scaleX(1); transform-origin:left; }
+
+  .scroll-cue{ position:absolute; bottom:40px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:10px; opacity:0; }
+  .scroll-cue .line{ width:1px; height:34px; background:linear-gradient(var(--line-strong),transparent); position:relative; overflow:hidden; }
+  .scroll-cue .line::after{ content:''; position:absolute; top:-100%; left:0; width:100%; height:100%; background:linear-gradient(var(--brass),transparent); animation:drip 2.4s ease-in-out infinite; }
+  @keyframes drip{ 0%{top:-100%;} 60%{top:100%;} 100%{top:100%;} }
+  .scroll-cue span{ font-family:var(--mono); font-size:9px; letter-spacing:.25em; color:var(--ash-dim); text-transform:uppercase; }
 
   /* ============================================================
-     6. TRANSMISSION 001
+     TRANSMISSION // 001
      ============================================================ */
-  .transmission{
-    position:relative;
-    z-index:10;
-    min-height:100svh;
-    display:flex;
-    align-items:center;
-    padding:120px clamp(24px,8vw,140px);
-  }
-
-  .tx-grid{
-    width:100%;
-    display:grid;
-    grid-template-columns:1fr 1.4fr;
-    gap:64px;
-    align-items:start;
-  }
-  @media (max-width:760px){
-    .tx-grid{ grid-template-columns:1fr; gap:36px; }
-  }
-
-  .tx-label{
-    font-family:var(--mono);
-    font-size:11px;
-    letter-spacing:0.2em;
-    color:var(--brass);
-    text-transform:uppercase;
-    display:flex;
-    align-items:center;
-    gap:12px;
-  }
-  .tx-label::before{
-    content:'';
-    width:22px; height:1px;
-    background:var(--brass);
-  }
-
-  .tx-body{
-    font-family:var(--body);
-    font-weight:300;
-    font-size:clamp(20px,2.6vw,32px);
-    line-height:1.55;
-    color:var(--bone);
-  }
-  .tx-body em{
-    font-style:normal;
-    color:var(--ash);
-  }
-
-  .tx-meta{
-    margin-top:40px;
-    display:flex;
-    gap:32px;
-    flex-wrap:wrap;
-  }
-  .tx-meta div{
-    font-family:var(--mono);
-    font-size:10px;
-    letter-spacing:0.1em;
-    color:var(--ash-dim);
-    text-transform:uppercase;
-  }
-  .tx-meta div b{
-    display:block;
-    color:var(--ash);
-    font-size:11px;
-    margin-top:4px;
-  }
-
-  .cta{
-    margin-top:56px;
-    display:inline-flex;
-    align-items:center;
-    gap:14px;
-    font-family:var(--mono);
-    font-size:12px;
-    letter-spacing:0.15em;
-    text-transform:uppercase;
-    color:var(--bone);
-    padding-bottom:8px;
-    border-bottom:1px solid var(--line-strong);
-    transition:border-color .4s var(--ease-out), gap .4s var(--ease-out);
-  }
+  .transmission{ position:relative; z-index:10; min-height:100svh; display:flex; align-items:center; padding:120px clamp(24px,8vw,140px); background:var(--void); }
+  .tx-grid{ width:100%; display:grid; grid-template-columns:1fr 1.4fr; gap:64px; }
+  @media (max-width:760px){ .tx-grid{ grid-template-columns:1fr; gap:32px; } }
+  .tx-label{ font-family:var(--mono); font-size:11px; letter-spacing:.2em; color:var(--brass); text-transform:uppercase; display:flex; align-items:center; gap:12px; }
+  .tx-label::before{ content:''; width:22px; height:1px; background:var(--brass); }
+  .tx-body{ font-family:var(--body); font-weight:200; font-size:clamp(20px,2.6vw,32px); line-height:1.55; color:var(--bone); }
+  .tx-body em{ font-style:normal; color:var(--ash); }
+  .cta{ margin-top:52px; display:inline-flex; align-items:center; gap:14px; font-family:var(--mono); font-size:12px; letter-spacing:.15em; text-transform:uppercase; color:var(--bone); padding-bottom:8px; border-bottom:1px solid var(--line-strong); transition:border-color .4s var(--ease-out), gap .4s var(--ease-out), color .4s var(--ease-out); }
   .cta:hover{ border-color:var(--brass); gap:20px; color:var(--brass); }
-  .cta .arrow{ transition:transform .4s var(--ease-out); }
-  .cta:hover .arrow{ transform:translateX(4px); }
 
-  /* ============================================================
-     7. FOOTER
-     ============================================================ */
-  footer{
-    position:relative;
-    z-index:10;
-    border-top:1px solid var(--line);
-    padding:40px clamp(24px,8vw,140px) 56px;
-    display:flex;
-    justify-content:space-between;
-    align-items:flex-end;
-    flex-wrap:wrap;
-    gap:24px;
-  }
-  .foot-brand .wm{
-    font-family:var(--display);
-    font-weight:600;
-    font-size:20px;
-    letter-spacing:0.04em;
-  }
-  .foot-brand .sub{
-    margin-top:4px;
-    font-family:var(--mono);
-    font-size:10px;
-    letter-spacing:0.12em;
-    color:var(--ash-dim);
-    text-transform:uppercase;
-  }
-  .foot-links{
-    display:flex;
-    gap:28px;
-    flex-wrap:wrap;
-  }
-  .foot-links a{
-    font-family:var(--mono);
-    font-size:10.5px;
-    letter-spacing:0.1em;
-    text-transform:uppercase;
-    color:var(--ash);
-    transition:color .3s var(--ease-out);
-  }
+  footer{ position:relative; z-index:10; background:var(--void); border-top:1px solid var(--line); padding:40px clamp(24px,8vw,140px) 56px; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:24px; }
+  .foot-brand .wm{ font-family:var(--display); font-weight:600; font-size:19px; letter-spacing:.04em; }
+  .foot-brand .sub{ margin-top:4px; font-family:var(--mono); font-size:10px; letter-spacing:.12em; color:var(--ash-dim); text-transform:uppercase; }
+  .foot-links{ display:flex; gap:26px; flex-wrap:wrap; }
+  .foot-links a{ font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--ash); transition:color .3s var(--ease-out); }
   .foot-links a:hover{ color:var(--brass); }
 </style>
 </head>
 <body>
 
-  <canvas id="field" aria-hidden="true"></canvas>
+  <div id="cursor" aria-hidden="true"></div>
+  <div id="cursorRing" aria-hidden="true"></div>
+
+  <canvas id="atmosphere" aria-hidden="true"></canvas>
+  <div class="atmosphere-overlay" aria-hidden="true"></div>
   <div class="grain" aria-hidden="true"></div>
-  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- ============================================================
+       GATE DE SONIDO — se pregunta antes de cualquier animación
+       ============================================================ -->
+  <div id="soundGate">
+    <div class="gate-mark">ASTRO</div>
+    <div class="gate-q">Activar experiencia sonora</div>
+    <div class="gate-opts">
+      <button id="gateYes" data-cursor="hover">Sí</button>
+      <button id="gateNo" data-cursor="hover">No</button>
+    </div>
+  </div>
 
   <div class="viewfinder">
     <div class="vf-corner tl"></div>
@@ -438,23 +280,27 @@
     <div class="vf-readout coords">34.1708°S · 70.7444°W</div>
     <div class="vf-readout rec"><span class="rec-dot"></span> STANDBY</div>
     <div class="vf-readout log">ASTRO — SIGNAL LOG</div>
-    <button id="soundToggle" class="vf-readout sound" aria-pressed="false">
-      SONIDO&nbsp;<span class="state">OFF</span>
-    </button>
   </div>
 
+  <nav class="links" aria-label="Redes y contacto">
+    <a href="https://instagram.com/" target="_blank" rel="noopener" data-cursor="hover">Instagram</a>
+    <a href="https://behance.net/" target="_blank" rel="noopener" data-cursor="hover">Behance</a>
+    <a href="https://wa.me/56900000000" target="_blank" rel="noopener" data-cursor="hover">WhatsApp</a>
+    <a href="mailto:hola@astro.studio" data-cursor="hover">Correo</a>
+  </nav>
+
   <main>
-    <section class="hero" aria-label="ASTRO — presentación">
-      <canvas id="assembly" aria-hidden="true"></canvas>
-
-      <div class="wordmark-wrap" id="wordmarkWrap">
-        <h1 class="wordmark">ASTRO</h1>
-        <p class="descriptor">Creative Experience Studio</p>
-
-        <div class="tagline-stage" id="taglineStage" aria-live="polite">
-          <!-- las líneas se inyectan por JS -->
-        </div>
+    <section class="hero" aria-label="ASTRO">
+      <div id="logoStage">
+        <!-- LOGO EXACTO PROPORCIONADO POR EL CLIENTE — se anima vía SVG, nunca rasterizado -->
+        <svg id="astroLogo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 239.55 74.37">
+          <path class="st0" d="M192.33,30.69c1.15-5.66-1.03-11.05-5.4-13.36-5.06-2.67-10.37-1.72-14.68,2.63-1.99,2.01-3.41,4.4-4.77,7.29-.29-.85-.45-1.33-.62-1.81-1.97-5.37-5.7-8.67-11.44-9.4-3.72-.47-7.01.21-9.87,1.95-3.12.09-6.25,0-9.37.04-1,0-1.61-.13-1.75-1.37-.8-7.59-5.34-12.15-12.2-14.75C117.09-.02,111.73-.36,106.36.33c-9.18,1.19-16.47,5.31-20.2,14.27-.49,1.16-1.15,1.23-2.19,1.22-6.55-.04-12.71,1.38-18.15,5.21-9,6.34-9.29,17.21-.67,24.04,2.09,1.66,4.38,2.99,6.9,3.86,3.05,1.06,6.15,2,9.2,3.06,1.95.67,3.87,1.42,5.39,2.9,1.55,1.51,1.83,3.33,1.19,5.29-.62,1.92-2.2,2.66-4.08,2.84-4.31.42-7.1-2.02-7.24-6.34-.03-.81,0-1.62.1-2.43.19-1.7-.64-2.6-2.21-3.02-2.67-.71-5.37-.95-8.1-.56-4.54.64-7.85,4.23-8.14,8.81-.32,4.92,2.34,8.23,6.42,10.16,12.45,5.9,25.01,5.82,37.41-.2,3.04-1.48,5.36-3.89,6.72-7.06,3.16-7.36.31-14.65-7.24-18.76-4.24-2.31-8.9-3.42-13.46-4.84-2.39-.74-4.79-1.51-6.73-3.18-1.67-1.43-2.27-3.3-1.64-5.38.56-1.86,1.85-3.13,3.88-3.52,1.11-.21,1.6-.06,1.83,1.29,1.13,6.8,6.44,10.94,13.14,10.27,3.71-.37,6.55-2.23,7.99-5.75,1.42-3.47.62-6.63-1.85-9.4-1.85-2.07-4.13-3.54-6.66-4.62-.91-.39-1.32-.68-.75-1.72,1.63-2.95,6.34-4.71,10.33-3.78,3.75.88,5.55,3.23,5.57,7.36.02,6.26,0,12.53,0,18.79h0v18.57c0,.22,0,.44.02.66.3,8,4.85,13.47,12.61,15.1,2.32.49,4.7.48,7.04.17,5.07-.69,9.62-2.33,13.08-5.9-.05,1.23-.1,2.43-.15,3.6-.08,1.92.17,2.72,2.38,2.65,5.59-.17,11.19-.04,16.79-.06,3.19-.01,2.93.53,2.98-2.92.13-10.46-.23-23.42.33-33.88.09-1.77.38-3.51,1.32-5.07.54-.89,1.37-1.39,2.4-1.24,1,.15,1.4.96,1.61,1.88.29,1.23.34,2.48.26,3.73-.17,2.91.29,3.6,3.03,4.46,6.74,2.13,13.95-2.63,15.49-10.24ZM134.73,51.75c-.24-7.36-.09-14.73-.17-22.1-.02-1.3.48-1.62,1.68-1.59,2.8.06,5.6,0,8.41.03.41.76.72,1.59.96,2.45.62,2.2.95,4.45.98,6.75.08,7.56-.17,16.41-.47,24.7-7.41.46-11.14-2.75-11.38-10.23Z"/>
+          <path class="st0" d="M53.85,59.2c.25-3.85,2-7.25,4.72-9.59,0-1.69,0-3.37.02-5.06-2.71-3.51-4.15-7.62-4.03-11.81.12-4.17,1.77-8.17,4.65-11.51,0-.41.02-.83.03-1.24.03-1.34-.11-2.01-1.71-1.99-6.26.08-12.52.06-18.79.01-1.25,0-1.72.46-1.69,1.68.05,1.79.01,3.58.01,5.37-.69-.28-.92-.62-1.16-.96-7.3-10.35-20.64-11.01-28.86-1.33C1.91,28.83.12,36.16,0,43.91c-.13,8.53,1.72,16.56,7.35,23.27,7.15,8.53,18.51,8.67,26.03.48,1.54-1.68,2.68-3.64,4.16-5.75.3,1.01.46,1.65.68,2.27,1.94,5.42,5.81,8.66,11.46,9.39,3.7.48,7.04-.14,9.91-1.9-4.01-3.01-6.07-7.4-5.74-12.46ZM35.75,54.64c-1.07,2.58-3.02,4.43-6.05,4.37-3-.05-4.81-1.94-5.99-4.5-1.45-3.13-1.91-6.46-1.86-9.88-.06-3.42.42-6.76,1.88-9.86,1.18-2.51,2.94-4.43,6.01-4.46,3.08-.03,4.94,1.83,6.01,4.4,2.75,6.61,2.75,13.32,0,19.92Z"/>
+          <path class="st0" d="M209.66,16.18c-5.34,0-10.3,1.28-14.6,3.53,1.78,3.4,2.38,7.57,1.51,11.84-1.67,8.24-8.58,14.22-16.44,14.22-.17,0-.35-.02-.52-.02.33,16.2,13.29,28.64,30.02,28.62,16.96-.02,29.85-12.54,29.92-29.06.07-16.27-13.13-29.14-29.89-29.13ZM216.45,57.12c-1.12,2.56-2.75,4.6-5.74,5.02-3.39.46-5.97-1.06-7.65-4.49-1.08-2.22-1.73-4.58-1.99-7.03-.62-5.73-.62-11.41,1.53-16.89,1.33-3.4,3.89-5.49,6.86-5.47,3.52.02,5.55,2.18,6.87,5.13,1.7,3.8,2.04,7.87,2.07,12.47-.08,3.51-.31,7.51-1.96,11.27Z"/>
+        </svg>
       </div>
+
+      <div class="type-stage" id="typeStage" aria-live="polite"></div>
 
       <div class="scroll-cue" id="scrollCue">
         <div class="line"></div>
@@ -462,33 +308,17 @@
       </div>
     </section>
 
-    <nav class="links" id="navLinks" aria-label="Redes y contacto">
-      <a href="https://instagram.com/" target="_blank" rel="noopener" data-sound="hover">Instagram</a>
-      <a href="https://behance.net/" target="_blank" rel="noopener" data-sound="hover">Behance</a>
-      <a href="https://wa.me/56900000000" target="_blank" rel="noopener" data-sound="hover">WhatsApp</a>
-      <a href="mailto:hola@astro.studio" data-sound="hover">Correo</a>
-    </nav>
-
     <section class="transmission" id="transmission">
       <div class="tx-grid">
-        <div>
-          <span class="tx-label">Transmission 001</span>
-        </div>
+        <div><span class="tx-label">Transmission // 001</span></div>
         <div>
           <p class="tx-body">
-            Estamos construyendo una nueva generación de <em>experiencias digitales</em>.
-            No seguimos tendencias. Creamos universos.
-            Muy pronto iniciaremos la <em>primera misión</em>.
+            Estamos construyendo una <em>nueva forma</em> de experimentar el diseño.
+            Exploramos. Diseñamos. Materializamos.
+            Muy pronto comenzará la <em>primera misión</em>.
           </p>
-
-          <div class="tx-meta">
-            <div>Origen<b>Rancagua, Chile</b></div>
-            <div>Estado<b>En construcción</b></div>
-            <div>Frecuencia<b>Próximamente</b></div>
-          </div>
-
-          <a href="mailto:hola@astro.studio?subject=Quiero%20transmitir%20un%20proyecto" class="cta" data-sound="click">
-            Transmitir un proyecto <span class="arrow">→</span>
+          <a href="mailto:hola@astro.studio?subject=Quiero%20transmitir%20un%20proyecto" class="cta" data-cursor="hover">
+            Transmitir un proyecto <span>→</span>
           </a>
         </div>
       </div>
@@ -500,17 +330,14 @@
         <div class="sub">Creative Experience Studio — Rancagua, Chile</div>
       </div>
       <div class="foot-links">
-        <a href="https://instagram.com/" target="_blank" rel="noopener" data-sound="hover">Instagram</a>
-        <a href="https://behance.net/" target="_blank" rel="noopener" data-sound="hover">Behance</a>
-        <a href="https://wa.me/56900000000" target="_blank" rel="noopener" data-sound="hover">WhatsApp</a>
-        <a href="mailto:hola@astro.studio" data-sound="hover">Correo</a>
+        <a href="https://instagram.com/" target="_blank" rel="noopener" data-cursor="hover">Instagram</a>
+        <a href="https://behance.net/" target="_blank" rel="noopener" data-cursor="hover">Behance</a>
+        <a href="https://wa.me/56900000000" target="_blank" rel="noopener" data-cursor="hover">WhatsApp</a>
+        <a href="mailto:hola@astro.studio" data-cursor="hover">Correo</a>
       </div>
     </footer>
   </main>
 
-  <!-- ============================================================
-       LIBRERÍAS — GSAP (motion) + ScrollTrigger + Lenis (scroll suave)
-       ============================================================ -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
@@ -518,402 +345,322 @@
   <script>
   (function(){
     "use strict";
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const finePointer = window.matchMedia('(pointer:fine)').matches;
+    const state = { sound:false, ctx:null, master:null, ambientNodes:null };
 
     /* ============================================================
-       ESTADO GLOBAL
+       PERSISTENCIA — intenta localStorage (sitio publicado real);
+       si el entorno lo bloquea, usa memoria como respaldo silencioso
        ============================================================ */
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const state = { soundEnabled:false, audioCtx:null, masterGain:null, assembled:false };
-
-    /* ============================================================
-       0. PERSISTENCIA DE PREFERENCIA DE SONIDO
-       Se intenta localStorage (funciona en el sitio publicado).
-       Si el entorno lo bloquea (p.ej. vista previa embebida),
-       se usa una variable en memoria como respaldo silencioso.
-       ============================================================ */
-    const storage = {
-      get(key){ try{ return window.localStorage.getItem(key); }catch(e){ return this._mem && this._mem[key]; } },
-      set(key,val){ try{ window.localStorage.setItem(key,val); }catch(e){ this._mem = this._mem||{}; this._mem[key]=val; } }
+    const store = {
+      get(k){ try{ return localStorage.getItem(k); }catch(e){ return this._m && this._m[k]; } },
+      set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ this._m = this._m||{}; this._m[k]=v; } }
     };
 
     /* ============================================================
-       1. MOTOR DE SONIDO — Web Audio API
-       Todo el audio es sintetizado en tiempo real: sin archivos,
-       sin peso adicional. Cada interacción tiene una firma sonora
-       propia, sutil y no repetitiva (variación ligera de pitch).
+       MOTOR DE SONIDO — todo sintetizado, sin archivos de audio
        ============================================================ */
     function initAudio(){
-      if(state.audioCtx) return;
+      if(state.ctx) return;
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      state.audioCtx = new Ctx();
-
-      state.masterGain = state.audioCtx.createGain();
-      state.masterGain.gain.value = 0.5;
-
-      // eco corto y económico: tres taps con caída — sensación "cinematográfica"
-      const delay = state.audioCtx.createDelay();
-      delay.delayTime.value = 0.16;
-      const feedback = state.audioCtx.createGain();
-      feedback.gain.value = 0.22;
-      const delayFilter = state.audioCtx.createBiquadFilter();
-      delayFilter.type = 'lowpass';
-      delayFilter.frequency.value = 2200;
-
-      state.masterGain.connect(delay);
-      delay.connect(delayFilter);
-      delayFilter.connect(feedback);
-      feedback.connect(delay);
-
-      state.masterGain.connect(state.audioCtx.destination);
-      delay.connect(state.audioCtx.destination);
+      state.ctx = new Ctx();
+      state.master = state.ctx.createGain();
+      state.master.gain.value = 0.4;
+      const delay = state.ctx.createDelay(); delay.delayTime.value = 0.18;
+      const fb = state.ctx.createGain(); fb.gain.value = 0.2;
+      const lp = state.ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2000;
+      state.master.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay);
+      state.master.connect(state.ctx.destination); delay.connect(state.ctx.destination);
     }
 
-    function tone({freq=440, type='sine', dur=0.18, attack=0.01, gain=0.14, glideTo=null, delayOut=0}={}){
-      if(!state.soundEnabled || !state.audioCtx) return;
-      const ctx = state.audioCtx;
-      const t0 = ctx.currentTime + delayOut;
-
-      const osc = ctx.createOscillator();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, t0);
-      if(glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t0 + dur);
-
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.0001, t0);
-      env.gain.exponentialRampToValueAtTime(gain, t0 + attack);
-      env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
-      const filt = ctx.createBiquadFilter();
-      filt.type = 'lowpass';
-      filt.frequency.value = Math.max(freq*3, 900);
-
-      osc.connect(filt); filt.connect(env); env.connect(state.masterGain);
-      osc.start(t0); osc.stop(t0 + dur + 0.05);
+    function tone({freq=440,type='sine',dur=.18,attack=.01,gain=.12,glideTo=null,delayOut=0}={}){
+      if(!state.sound || !state.ctx) return;
+      const t0 = state.ctx.currentTime + delayOut;
+      const osc = state.ctx.createOscillator(); osc.type=type; osc.frequency.setValueAtTime(freq,t0);
+      if(glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t0+dur);
+      const env = state.ctx.createGain();
+      env.gain.setValueAtTime(.0001,t0);
+      env.gain.exponentialRampToValueAtTime(gain, t0+attack);
+      env.gain.exponentialRampToValueAtTime(.0001, t0+dur);
+      const filt = state.ctx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=Math.max(freq*3,900);
+      osc.connect(filt); filt.connect(env); env.connect(state.master);
+      osc.start(t0); osc.stop(t0+dur+.05);
     }
 
-    // hover — pulso digital breve, con micro-variación para no sonar repetitivo
-    function playHover(){
-      const jitter = 1 + (Math.random()*0.06 - 0.03);
-      tone({ freq: 1180*jitter, type:'sine', dur:0.09, attack:0.004, gain:0.05 });
+    function playHover(){ tone({freq:1150*(1+Math.random()*.05-.025), type:'sine', dur:.08, attack:.004, gain:.045}); }
+    function playClick(){ tone({freq:520,type:'triangle',dur:.11,attack:.005,gain:.08}); tone({freq:840,type:'sine',dur:.15,attack:.006,gain:.06,delayOut:.05}); }
+    function playTextChange(){ tone({freq:180,type:'sine',dur:.5,attack:.15,gain:.035,glideTo:260}); }
+    function playAssembly(){ [261.6,329.6,392,523.3].forEach((f,i)=>tone({freq:f,type:'sine',dur:1.1,attack:.02,gain:.04,delayOut:i*.05})); }
+
+    // ambiente cinematográfico continuo — dos osciladores desafinados + LFO en el filtro
+    function startAmbient(){
+      if(!state.sound || !state.ctx || state.ambientNodes) return;
+      const ctx = state.ctx;
+      const g = ctx.createGain(); g.gain.value = 0;
+      const filt = ctx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=400;
+      const o1 = ctx.createOscillator(); o1.type='sawtooth'; o1.frequency.value=55;
+      const o2 = ctx.createOscillator(); o2.type='sawtooth'; o2.frequency.value=55.6;
+      const lfo = ctx.createOscillator(); lfo.frequency.value=.06;
+      const lfoGain = ctx.createGain(); lfoGain.gain.value=120;
+      lfo.connect(lfoGain); lfoGain.connect(filt.frequency);
+      o1.connect(filt); o2.connect(filt); filt.connect(g); g.connect(state.master);
+      o1.start(); o2.start(); lfo.start();
+      g.gain.linearRampToValueAtTime(.05, ctx.currentTime + 3);
+      state.ambientNodes = {g,o1,o2,lfo};
     }
 
-    // click — confirmación elegante de dos notas
-    function playClick(){
-      tone({ freq:520, type:'triangle', dur:0.11, attack:0.005, gain:0.09 });
-      tone({ freq:880, type:'sine', dur:0.16, attack:0.006, gain:0.07, delayOut:0.06 });
-    }
+    /* ============================================================
+       GATE DE SONIDO
+       ============================================================ */
+    const gate = document.getElementById('soundGate');
+    const gateTl = gsap.timeline({defaults:{ease:'power2.out'}});
+    gateTl.to('#soundGate .gate-mark', {opacity:1, duration:1})
+          .to('#soundGate .gate-q', {opacity:1, duration:.8}, '-=.4')
+          .to('#soundGate .gate-opts', {opacity:1, duration:.8}, '-=.3');
 
-    // cambio de sección — transición envolvente (barrido filtrado)
-    function playSwell(){
-      tone({ freq:120, type:'sawtooth', dur:0.9, attack:0.25, gain:0.045, glideTo:340 });
+    function closeGate(soundOn){
+      state.sound = soundOn;
+      store.set('astro_sound', soundOn ? '1':'0');
+      if(soundOn){ initAudio(); if(state.ctx.state==='suspended') state.ctx.resume(); startAmbient(); }
+      gsap.to(gate, { opacity:0, duration:.9, ease:'power2.inOut', onComplete:()=>{
+        gate.classList.add('hidden');
+        gate.style.display='none';
+        beginExperience();
+      }});
     }
+    document.getElementById('gateYes').addEventListener('click', ()=>closeGate(true));
+    document.getElementById('gateNo').addEventListener('click', ()=>closeGate(false));
 
-    // carga inicial — frecuencia profunda
-    function playDeepLoad(){
-      tone({ freq:48, type:'sine', dur:2.2, attack:0.6, gain:0.09, glideTo:36 });
-    }
-
-    // ensamblaje del logo — campanas FM en capas
-    function playAssemblyChime(){
-      [261.6, 329.6, 392.0, 523.3].forEach((f,i)=>{
-        tone({ freq:f, type:'sine', dur:1.1, attack:0.02, gain:0.045, delayOut:i*0.05 });
+    /* ============================================================
+       CURSOR PERSONALIZADO
+       ============================================================ */
+    if(finePointer && !reduced){
+      document.body.classList.add('has-cursor');
+      const dot = document.getElementById('cursor');
+      const ring = document.getElementById('cursorRing');
+      const dotX = gsap.quickTo(dot,'x',{duration:.12,ease:'power3.out'});
+      const dotY = gsap.quickTo(dot,'y',{duration:.12,ease:'power3.out'});
+      const ringX = gsap.quickTo(ring,'x',{duration:.35,ease:'power3.out'});
+      const ringY = gsap.quickTo(ring,'y',{duration:.35,ease:'power3.out'});
+      window.addEventListener('mousemove', e=>{
+        dotX(e.clientX); dotY(e.clientY);
+        ringX(e.clientX); ringY(e.clientY);
+      });
+      document.querySelectorAll('[data-cursor="hover"]').forEach(el=>{
+        el.addEventListener('mouseenter', ()=>{
+          gsap.to(ring,{scale:1.8,duration:.4,ease:'power3.out'});
+          gsap.to(dot,{scale:0,duration:.3});
+          playHover();
+        });
+        el.addEventListener('mouseleave', ()=> gsap.to(ring,{scale:1,duration:.4}) && gsap.to(dot,{scale:1,duration:.3}));
+        el.addEventListener('click', playClick);
       });
     }
 
     /* ============================================================
-       2. TOGGLE DE SONIDO
+       ATMÓSFERA GENERATIVA — luz volumétrica + niebla + partículas
+       SWAP VIDEO: para usar metraje real, reemplaza este bloque por:
+         <video id="atmosphere" autoplay muted loop playsinline>
+           <source src="tu-video.mp4" type="video/mp4">
+         </video>
+       y elimina el canvas + su render loop de más abajo.
        ============================================================ */
-    const soundBtn = document.getElementById('soundToggle');
-    const soundStateEl = soundBtn.querySelector('.state');
+    const atmo = document.getElementById('atmosphere');
+    const actx = atmo.getContext('2d');
+    let aw, ah, adpr, beams, fog, dust;
 
-    function setSound(on){
-      state.soundEnabled = on;
-      soundBtn.setAttribute('aria-pressed', String(on));
-      soundStateEl.textContent = on ? 'ON' : 'OFF';
-      storage.set('astro_sound', on ? '1' : '0');
-      if(on){
-        initAudio();
-        if(state.audioCtx.state === 'suspended') state.audioCtx.resume();
-        playDeepLoad();
-      }
+    function sizeAtmo(){
+      adpr = Math.min(window.devicePixelRatio||1, 1.6);
+      aw = window.innerWidth; ah = window.innerHeight;
+      atmo.width = aw*adpr; atmo.height = ah*adpr;
+      atmo.style.width = aw+'px'; atmo.style.height = ah+'px';
+      actx.setTransform(adpr,0,0,adpr,0,0);
     }
-
-    soundBtn.addEventListener('click', ()=> setSound(!state.soundEnabled));
-
-    // restaurar preferencia guardada (si el usuario ya activó el sonido antes)
-    if(storage.get('astro_sound') === '1'){
-      soundStateEl.textContent = 'OFF'; // el audio real requiere un gesto del usuario;
-      // se ofrece reactivar con un solo toque para respetar políticas del navegador
-      soundBtn.addEventListener('click', function once(){ soundBtn.removeEventListener('click', once); }, {once:true});
+    function buildAtmo(){
+      beams = Array.from({length:5}, (_,i)=>({
+        x: aw*(0.15 + i*0.18) + (Math.random()-0.5)*80,
+        w: 60 + Math.random()*100,
+        drift: (Math.random()-0.5)*0.06,
+        alpha: 0.03 + Math.random()*0.035
+      }));
+      fog = Array.from({length:6}, ()=>({
+        x:Math.random()*aw, y:ah*0.5 + (Math.random()-0.5)*ah*0.6,
+        r: 180+Math.random()*260,
+        vx:(Math.random()-0.5)*0.05, vy:(Math.random()-0.5)*0.02,
+        alpha: 0.04+Math.random()*0.05
+      }));
+      dust = Array.from({length: Math.round((aw*ah)/26000)}, ()=>({
+        x:Math.random()*aw, y:Math.random()*ah,
+        r:Math.random()*1.1+0.2,
+        vy:-(0.05+Math.random()*0.12),
+        vx:(Math.random()-0.5)*0.05,
+        a:Math.random()*0.4+0.08, tw:Math.random()*Math.PI*2
+      }));
     }
+    sizeAtmo(); buildAtmo();
+    window.addEventListener('resize', ()=>{ sizeAtmo(); buildAtmo(); });
 
-    // delegación de sonido para hover/click en elementos marcados
-    document.querySelectorAll('[data-sound="hover"]').forEach(el=>{
-      el.addEventListener('mouseenter', playHover);
-      el.addEventListener('click', playClick);
-    });
-    document.querySelectorAll('[data-sound="click"]').forEach(el=>{
-      el.addEventListener('mouseenter', playHover);
-      el.addEventListener('click', playClick);
-    });
+    function drawAtmo(t){
+      actx.fillStyle = '#050506';
+      actx.fillRect(0,0,aw,ah);
+
+      // haces de luz volumétrica
+      beams.forEach(b=>{
+        b.x += b.drift;
+        if(b.x < -200) b.x = aw+200;
+        if(b.x > aw+200) b.x = -200;
+        const grad = actx.createLinearGradient(b.x, 0, b.x, ah);
+        grad.addColorStop(0, `rgba(201,168,118,${b.alpha})`);
+        grad.addColorStop(0.6, `rgba(201,168,118,${b.alpha*0.3})`);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        actx.fillStyle = grad;
+        actx.beginPath();
+        actx.moveTo(b.x - b.w*0.15, 0);
+        actx.lineTo(b.x + b.w*0.15, 0);
+        actx.lineTo(b.x + b.w*1.4, ah);
+        actx.lineTo(b.x - b.w*1.4, ah);
+        actx.closePath();
+        actx.fill();
+      });
+
+      // niebla
+      fog.forEach(f=>{
+        f.x += f.vx; f.y += f.vy;
+        if(f.x < -f.r) f.x = aw+f.r; if(f.x > aw+f.r) f.x = -f.r;
+        const g = actx.createRadialGradient(f.x,f.y,0,f.x,f.y,f.r);
+        g.addColorStop(0, `rgba(20,20,22,${f.alpha})`);
+        g.addColorStop(1, 'rgba(20,20,22,0)');
+        actx.fillStyle = g;
+        actx.beginPath(); actx.arc(f.x,f.y,f.r,0,Math.PI*2); actx.fill();
+      });
+
+      // partículas suspendidas
+      actx.fillStyle = '#ededea';
+      dust.forEach(p=>{
+        p.x += p.vx; p.y += p.vy;
+        if(p.y < -5) p.y = ah+5;
+        if(p.x < 0) p.x = aw; if(p.x > aw) p.x = 0;
+        const flicker = 0.7 + 0.3*Math.sin(t*0.0004 + p.tw);
+        actx.globalAlpha = p.a*flicker;
+        actx.beginPath(); actx.arc(p.x,p.y,p.r,0,Math.PI*2); actx.fill();
+      });
+      actx.globalAlpha = 1;
+
+      requestAnimationFrame(drawAtmo);
+    }
+    requestAnimationFrame(drawAtmo);
 
     /* ============================================================
-       3. LENIS — scroll suave
+       LENIS
        ============================================================ */
-    let lenis;
-    if(window.Lenis && !prefersReducedMotion){
-      lenis = new Lenis({ lerp:0.1, smoothWheel:true });
+    if(window.Lenis && !reduced){
+      const lenis = new Lenis({ lerp:0.1, smoothWheel:true });
       function raf(time){ lenis.raf(time); requestAnimationFrame(raf); }
       requestAnimationFrame(raf);
       lenis.on('scroll', ScrollTrigger.update);
     }
 
     /* ============================================================
-       4. CAMPO DE PARTÍCULAS AMBIENTAL (fondo, capa #field)
-       Polvo cósmico sutil, deriva lenta, reacciona levemente al mouse.
+       SECUENCIA PRINCIPAL — atmósfera > logo (SVG draw) > tipografía
        ============================================================ */
-    const fieldCanvas = document.getElementById('field');
-    const fctx = fieldCanvas.getContext('2d');
-    let fw, fh, dpr;
-    let ambientParticles = [];
-    const mouse = { x:0.5, y:0.5 };
+    function beginExperience(){
+      gsap.to('#atmosphere, .atmosphere-overlay', { opacity:1, duration:2.5, ease:'power2.out' });
 
-    function resizeField(){
-      dpr = Math.min(window.devicePixelRatio||1, 2);
-      fw = window.innerWidth; fh = window.innerHeight;
-      fieldCanvas.width = fw*dpr; fieldCanvas.height = fh*dpr;
-      fieldCanvas.style.width = fw+'px'; fieldCanvas.style.height = fh+'px';
-      fctx.setTransform(dpr,0,0,dpr,0,0);
-    }
-    function buildAmbient(){
-      const count = Math.round((fw*fh)/22000);
-      ambientParticles = Array.from({length:count}, ()=>({
-        x:Math.random()*fw, y:Math.random()*fh,
-        r:Math.random()*1.1+0.3,
-        baseA:Math.random()*0.35+0.08,
-        vx:(Math.random()-0.5)*0.04,
-        vy:(Math.random()-0.5)*0.04,
-        tw:Math.random()*Math.PI*2
-      }));
-    }
-    resizeField(); buildAmbient();
-    window.addEventListener('resize', ()=>{ resizeField(); buildAmbient(); });
-    window.addEventListener('mousemove', e=>{
-      mouse.x = e.clientX/window.innerWidth;
-      mouse.y = e.clientY/window.innerHeight;
-    });
+      // avance lento de cámara — zoom continuo sobre la atmósfera
+      requestAnimationFrame(()=>{ document.getElementById('atmosphere').style.transform = 'scale(1)'; });
 
-    function drawAmbient(t){
-      fctx.clearRect(0,0,fw,fh);
-      const px = (mouse.x-0.5)*14, py = (mouse.y-0.5)*14;
-      fctx.fillStyle = '#ededea';
-      for(const p of ambientParticles){
-        p.x += p.vx; p.y += p.vy;
-        if(p.x<0) p.x=fw; if(p.x>fw) p.x=0;
-        if(p.y<0) p.y=fh; if(p.y>fh) p.y=0;
-        const flicker = 0.75 + 0.25*Math.sin(t*0.0006 + p.tw);
-        fctx.globalAlpha = p.baseA*flicker;
-        fctx.beginPath();
-        fctx.arc(p.x+px*0.15, p.y+py*0.15, p.r, 0, Math.PI*2);
-        fctx.fill();
-      }
-      fctx.globalAlpha = 1;
-      requestAnimationFrame(drawAmbient);
-    }
-    requestAnimationFrame(drawAmbient);
+      const tl = gsap.timeline({ delay:0.6 });
 
-    /* ============================================================
-       5. SECUENCIA DE ENSAMBLAJE — partículas que construyen "ASTRO"
-       ============================================================ */
-    const asmCanvas = document.getElementById('assembly');
-    const actx = asmCanvas.getContext('2d');
-    let aw, ah, adpr;
+      // ---- ensamblaje del logo SVG (draw-on, no fade) ----
+      const paths = document.querySelectorAll('#astroLogo path');
+      paths.forEach(p=>{
+        const len = p.getTotalLength();
+        p.style.strokeDasharray = len;
+        p.style.strokeDashoffset = len;
+        p.style.fillOpacity = 0;
+      });
 
-    function resizeAssembly(){
-      adpr = Math.min(window.devicePixelRatio||1, 2);
-      aw = window.innerWidth; ah = window.innerHeight;
-      asmCanvas.width = aw*adpr; asmCanvas.height = ah*adpr;
-      asmCanvas.style.width = aw+'px'; asmCanvas.style.height = ah+'px';
-      actx.setTransform(adpr,0,0,adpr,0,0);
-    }
-    resizeAssembly();
-    window.addEventListener('resize', resizeAssembly);
-
-    // muestrea puntos de la palabra "ASTRO" desde un canvas oculto
-    function sampleTextPoints(word, targetCount){
-      const off = document.createElement('canvas');
-      const scale = 2;
-      off.width = aw*scale; off.height = ah*scale;
-      const octx = off.getContext('2d');
-      const fontSize = Math.min(aw*0.16, 170) * scale;
-      octx.fillStyle = '#fff';
-      octx.font = `600 ${fontSize}px 'Space Grotesk', sans-serif`;
-      octx.textAlign = 'center';
-      octx.textBaseline = 'middle';
-      octx.fillText(word, off.width/2, off.height/2 - 20*scale);
-
-      const data = octx.getImageData(0,0,off.width,off.height).data;
-      const points = [];
-      const step = 4;
-      for(let y=0; y<off.height; y+=step){
-        for(let x=0; x<off.width; x+=step){
-          const idx = (y*off.width+x)*4+3;
-          if(data[idx] > 128) points.push({x:x/scale, y:y/scale});
-        }
-      }
-      // muestreo aleatorio hasta targetCount
-      const picked = [];
-      for(let i=0;i<targetCount;i++){
-        picked.push(points[Math.floor(Math.random()*points.length)] || {x:aw/2, y:ah/2});
-      }
-      return picked;
-    }
-
-    function runAssembly(){
-      const N = prefersReducedMotion ? 0 : Math.min(1300, Math.round((aw*ah)/900));
-      const particles = Array.from({length:N}, ()=>({
-        x:Math.random()*aw, y:Math.random()*ah,
-        tx:0, ty:0,
-        vx:(Math.random()-0.5)*0.15, vy:(Math.random()-0.5)*0.15,
-        r:Math.random()*1.4+0.5,
-        delay:Math.random()*0.5,
-        phase:'drift'
-      }));
-
-      let targets = [];
-      if(N>0) targets = sampleTextPoints('ASTRO', N);
-      particles.forEach((p,i)=>{ if(targets[i]){ p.tx=targets[i].x; p.ty=targets[i].y; } });
-
-      let raf;
-      let startTime = null;
-      const driftDuration = 1400;   // deriva libre inicial
-      const buildDuration = 1900;   // tiempo de ensamblaje
-      const holdDuration = 1000;    // sostenido antes de revelar wordmark real
-
-      function frame(now){
-        if(!startTime) startTime = now;
-        const elapsed = now - startTime;
-        actx.clearRect(0,0,aw,ah);
-        actx.fillStyle = '#c9a876';
-
-        particles.forEach(p=>{
-          if(elapsed < driftDuration){
-            p.x += p.vx; p.y += p.vy;
-            if(p.x<0||p.x>aw) p.vx*=-1;
-            if(p.y<0||p.y>ah) p.vy*=-1;
-            actx.globalAlpha = 0.5;
-          } else {
-            const bt = Math.min(1, (elapsed - driftDuration - p.delay*300) / buildDuration);
-            const eased = bt<0 ? 0 : 1-Math.pow(1-Math.max(0,bt),3);
-            p.x += (p.tx - p.x) * eased * 0.14;
-            p.y += (p.ty - p.y) * eased * 0.14;
-            actx.globalAlpha = 0.35 + eased*0.65;
-          }
-          actx.beginPath();
-          actx.arc(p.x, p.y, p.r, 0, Math.PI*2);
-          actx.fill();
-        });
-        actx.globalAlpha = 1;
-
-        if(elapsed < driftDuration + buildDuration + holdDuration){
-          raf = requestAnimationFrame(frame);
-        } else {
-          revealWordmark();
-        }
-      }
-
-      if(N===0){ revealWordmark(); return; }
-      raf = requestAnimationFrame(frame);
-    }
-
-    function revealWordmark(){
-      if(state.assembled) return;
-      state.assembled = true;
-      playAssemblyChime();
-
-      const tl = gsap.timeline({ defaults:{ ease:'power3.out' } });
-      tl.to('#assembly', { opacity:0, duration:1.0 }, 0)
-        .to('#wordmarkWrap', { opacity:1, duration:1.1 }, 0.15)
-        .to('#navLinks', { opacity:1, duration:0.9 }, 0.5)
-        .to('#scrollCue', { opacity:1, duration:0.9 }, 0.9)
-        .call(startTaglineCycle, null, 1.0);
+      tl.to('#logoStage', { opacity:1, duration:.6 }, 0)
+        .to(paths, {
+          strokeDashoffset: 0,
+          duration: 1.7,
+          stagger: 0.12,
+          ease: 'power2.inOut'
+        }, 0.1)
+        .to(paths, {
+          fillOpacity: 1,
+          strokeWidth: 0,
+          duration: 0.8,
+          stagger: 0.05,
+          ease:'power2.out',
+          onStart: playAssembly
+        }, '-=0.3')
+        .to(['.vf-corner','.vf-readout'], { opacity:1, duration:1, stagger:0.05 }, '-=1')
+        .to('nav.links', { opacity:1, duration:1 }, '-=0.8')
+        .to('#typeStage', { opacity:1, duration:.6 }, '-=0.4')
+        .to('#scrollCue', { opacity:1, duration:.8 }, '-=0.2')
+        .call(startTypeCycle);
     }
 
     /* ============================================================
-       6. CICLO DE TITULARES
+       TIPOGRAFÍA EN MOVIMIENTO — una frase a la vez, transición orgánica
        ============================================================ */
-    const taglines = [
-      'Exploramos ideas. Diseñamos experiencias. Elevamos marcas.',
-      'No creemos en páginas web.',
-      'Creemos en experiencias.',
-      'Nuestro universo está en construcción.',
-      'Primera misión próximamente.'
+    const sequence = [
+      { text:'Exploramos ideas.' },
+      { text:'Diseñamos marcas.' },
+      { text:'Creamos experiencias.' },
+      { text:'Materializamos proyectos.' },
+      { text:'Del píxel al producto.' },
+      { text:'Del concepto a la realidad.' },
+      { text:'Digital. Editorial. Impresión. Movimiento.' },
+      { text:'Bienvenido a ASTRO.', mark:true }
     ];
-    const stage = document.getElementById('taglineStage');
-    let taglineIndex = 0;
+    const stage = document.getElementById('typeStage');
+    let idx = 0;
 
-    function startTaglineCycle(){
-      showTagline(0, true);
-    }
+    function startTypeCycle(){ showLine(0); }
 
-    function showTagline(i, isFirst){
+    function showLine(i){
+      const item = sequence[i];
       const el = document.createElement('p');
-      el.className = 'tagline';
-      el.textContent = taglines[i];
+      el.className = 'type-line' + (item.mark ? ' is-mark' : '');
+      el.textContent = item.text;
       stage.appendChild(el);
+      playTextChange();
 
       gsap.fromTo(el,
-        { opacity:0, y: isFirst?8:14, rotateX:isFirst?0:-12 },
-        { opacity:1, y:0, rotateX:0, duration:0.9, ease:'power3.out' }
+        { opacity:0, y:16, rotateX:-16, filter:'blur(6px)', letterSpacing:'0.15em' },
+        { opacity:1, y:0, rotateX:0, filter:'blur(0px)', letterSpacing:'0.02em', duration:1.1, ease:'power3.out' }
       );
 
-      const hold = i===0 ? 3400 : 2600;
+      const hold = item.mark ? 2600 : 2200;
 
       setTimeout(()=>{
         gsap.to(el, {
-          opacity:0, y:-14, rotateX:12, duration:0.7, ease:'power2.in',
+          opacity:0, y:-16, rotateX:16, filter:'blur(6px)', duration:.8, ease:'power2.in',
           onComplete:()=> el.remove()
         });
-        const next = (i+1) % taglines.length;
-        setTimeout(()=> showTagline(next,false), 550);
+        const next = (i+1) % sequence.length;
+        setTimeout(()=> showLine(next), 500);
       }, hold);
     }
 
     /* ============================================================
-       7. SCROLLTRIGGER — TRANSMISSION 001 + swell sonoro
+       SCROLLTRIGGER — TRANSMISSION // 001
        ============================================================ */
-    if(window.gsap && window.ScrollTrigger){
-      gsap.registerPlugin(ScrollTrigger);
-
-      gsap.utils.toArray(['.tx-label','.tx-body','.tx-meta','.cta']).forEach((el,i)=>{
-        gsap.fromTo(el, { opacity:0, y:26 }, {
-          opacity:1, y:0, duration:1, ease:'power3.out',
-          scrollTrigger:{ trigger:'.transmission', start:'top 65%' },
-          delay:i*0.08
-        });
+    gsap.registerPlugin(ScrollTrigger);
+    gsap.utils.toArray(['.tx-label','.tx-body','.cta']).forEach((el,i)=>{
+      gsap.fromTo(el, { opacity:0, y:26 }, {
+        opacity:1, y:0, duration:1, ease:'power3.out', delay:i*0.08,
+        scrollTrigger:{ trigger:'.transmission', start:'top 65%' }
       });
-
-      ScrollTrigger.create({
-        trigger:'.transmission',
-        start:'top 80%',
-        onEnter: ()=> playSwell(),
-        once:true
-      });
-
-      gsap.fromTo('.foot-brand, .foot-links', { opacity:0, y:16 }, {
-        opacity:1, y:0, duration:0.9, ease:'power3.out',
-        scrollTrigger:{ trigger:'footer', start:'top 90%' }
-      });
-    }
-
-    /* ============================================================
-       8. ARRANQUE
-       ============================================================ */
-    window.addEventListener('load', ()=>{
-      runAssembly();
     });
-    // salvaguarda si 'load' ya se disparó
-    if(document.readyState === 'complete') runAssembly();
+    ScrollTrigger.create({ trigger:'.transmission', start:'top 80%', once:true, onEnter:()=>tone({freq:120,type:'sawtooth',dur:.9,attack:.25,gain:.04,glideTo:340}) });
+    gsap.fromTo('.foot-brand, .foot-links', { opacity:0, y:16 }, {
+      opacity:1, y:0, duration:.9, ease:'power3.out',
+      scrollTrigger:{ trigger:'footer', start:'top 90%' }
+    });
 
   })();
   </script>
